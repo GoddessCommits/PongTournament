@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { db } from '../firebase';
-import { ref, onValue, update, set, push, onDisconnect, goOffline, goOnline } from 'firebase/database';
+import { ref, onValue, update, set, push, get, runTransaction, onDisconnect, goOffline, goOnline } from 'firebase/database';
 import { OnlineManager } from './OnlineManager';
 import { PlayerSide } from '../engine/types';
 import { SpectatorView } from './SpectatorView';
@@ -37,6 +37,8 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
 
     const [status, setStatus] = useState<'LOBBY' | 'STARTED' | 'COMPLETE'>('LOBBY');
     const [players, setPlayers] = useState<{ id: string; name: string }[]>([]);
+    const onExitRef = useRef(onExit);
+    useEffect(() => { onExitRef.current = onExit; }, [onExit]);
 
     // Any P1 (Match Authority) calls this to report result
     const handleMatchEnd = (matchId: string, winnerName: string) => {
@@ -56,10 +58,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
         const updates: any = {};
         updates[`bracket/${matchIndex}/winner`] = winnerName;
 
-        // Clear gamestate to save space
-        const gameStateRef = ref(db, `lobbies/${lobbyId}/matches/${matchId}/gamestate`);
-        set(gameStateRef, null);
-
+        // gamestate is kept: the guest reads the final score from it. dailyCleanup wipes it.
         update(ref(db, `lobbies/${lobbyId}`), updates);
     };
 
@@ -169,9 +168,17 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
 
     // Register Player in Lobby
     useEffect(() => {
-        // Host: Initialize lobby structure first so it exists when guests join
+        const statusRef = ref(db, `lobbies/${lobbyId}/status`);
         if (isHost) {
-            set(ref(db, `lobbies/${lobbyId}/status`), 'LOBBY');
+            // Create the lobby only if it does not exist: a host refresh must not reset a running tournament
+            runTransaction(statusRef, (current) => current ?? 'LOBBY');
+        } else {
+            get(statusRef).then((snap) => {
+                if (!snap.exists()) {
+                    alert(`Lobby ${lobbyId} not found`);
+                    onExitRef.current();
+                }
+            });
         }
 
         const playersRef = ref(db, `lobbies/${lobbyId}/players`);
@@ -319,6 +326,21 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
 
 
 
+    // Shown before the next-match lookup: once my match has a winner it is no longer 'my match'
+    if (matchJustCompleted) {
+        return (
+            <MatchCompletionScreen
+                winner={matchJustCompleted.winner}
+                player1Name={matchJustCompleted.p1}
+                player2Name={matchJustCompleted.p2}
+                onContinue={() => {
+                    setMatchJustCompleted(null);
+                    // After countdown, component will re-render and find next match or spectate
+                }}
+            />
+        );
+    }
+
     if (tournamentWinner) {
         return (
             <TournamentResults
@@ -454,21 +476,6 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
     // Safety check: don't render if match already has a winner
     if (myMatch.winner) {
         return <div style={{ textAlign: 'center', marginTop: '2rem' }}>Match complete, waiting for round...</div>;
-    }
-
-    // Show match completion screen if match just finished
-    if (matchJustCompleted) {
-        return (
-            <MatchCompletionScreen
-                winner={matchJustCompleted.winner}
-                player1Name={matchJustCompleted.p1}
-                player2Name={matchJustCompleted.p2}
-                onContinue={() => {
-                    setMatchJustCompleted(null);
-                    // After countdown, component will re-render and find next match or spectate
-                }}
-            />
-        );
     }
 
     // Active Player - render their match

@@ -20,6 +20,9 @@ export class GameEngine {
 
     public state: GameState = 'LOBBY';
     public scores = { left: 0, right: 0 };
+    // false on the online guest: it only moves paddles and extrapolates the ball,
+    // collisions and scoring come from the host via applyRemoteState.
+    public authoritative = true;
 
     private events: GameEvents;
     private animationId: number | null = null;
@@ -87,13 +90,13 @@ export class GameEngine {
         const dt = (now - this.lastTime) / 16.666;
         this.lastTime = now;
 
-        this.update(dt, now);
+        this.step(dt, now);
         this.draw();
 
         this.animationId = requestAnimationFrame(this.loop);
     };
 
-    private update(dt: number, now: number) {
+    public step(dt: number, now: number) {
         this.ball.update(this.config, dt);
 
         // Update Paddles (for velocity based movement)
@@ -107,6 +110,8 @@ export class GameEngine {
         if (this.aiController) {
             this.aiController.update(this.config, now);
         }
+
+        if (!this.authoritative) return;
 
         // Collisions
         this.checkCollisions();

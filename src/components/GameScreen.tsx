@@ -138,7 +138,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             if (canvasRef.current) {
                 const rect = canvasRef.current.getBoundingClientRect();
                 const y = e.clientY - rect.top;
-                activeEngine.setPaddlePosition(PlayerSide.LEFT, y);
+                activeEngine.setPaddlePosition(playerSide ?? PlayerSide.LEFT, y);
             }
         };
 
@@ -164,7 +164,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 localEngineRef.current = null;
             }
         };
-    }, [externalEngine, isAiOpponent]);
+    }, [externalEngine, isAiOpponent, playerSide]);
 
     return (
         <div style={{ position: 'relative', width: 800, height: 600, margin: '0 auto', border: '2px solid #333' }}>

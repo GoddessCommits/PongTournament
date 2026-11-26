@@ -22,6 +22,10 @@ export class Ball {
         this.vy = (Math.random() * 6 - 3); // Random Y velocity
     }
 
+    get speed() {
+        return this.speedMultiplier;
+    }
+
     update(config: GameConfig, dt: number) {
         // Basic movement
 
