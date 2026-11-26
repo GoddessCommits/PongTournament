@@ -105,8 +105,9 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
         <GameScreen
             onMatchEnd={() => { }} // Handled by engine callback
             isAiOpponent={opponentName.includes('AI Bot')}
-            player1Name={playerName}
-            player2Name={opponentName}
+            // Labels follow the sides: left score is always the host's (P1), whoever is looking
+            player1Name={playerSide === PlayerSide.LEFT ? playerName : opponentName}
+            player2Name={playerSide === PlayerSide.LEFT ? opponentName : playerName}
             engine={engine ?? undefined}
             externalScores={scores}
             playerSide={playerSide}

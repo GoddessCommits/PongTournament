@@ -24,7 +24,7 @@ export const TournamentManager = () => {
     } | null>(null);
 
     const startTournament = (playerNames: string[]) => {
-        let currentPlayers = [...playerNames];
+        const currentPlayers = [...playerNames];
 
         // Fill with AI if odd
         if (currentPlayers.length % 2 !== 0) {

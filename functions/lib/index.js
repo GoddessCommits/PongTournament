@@ -38,7 +38,7 @@ const functions = __importStar(require("firebase-functions"));
 const admin = __importStar(require("firebase-admin"));
 admin.initializeApp();
 // Scheduled function to run every day at midnight
-exports.dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(async (context) => {
+exports.dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(async () => {
     const db = admin.database();
     // 1. Read all lobbies to aggregate leaderboard stats
     const lobbiesRef = db.ref("lobbies");
@@ -49,9 +49,14 @@ exports.dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(async (
         return null;
     }
     const leaderboardUpdates = {};
-    // 2. Iterate through lobbies to find winners
-    // Structure: lobbies -> { lobbyId: { winner: "Name", ... } }
-    Object.values(lobbies).forEach((lobby) => {
+    // 2. Only lobbies nobody is connected to any more are counted and removed.
+    // Players are removed from `players` on disconnect, so a lobby with players is live, whatever the hour.
+    const abandoned = Object.entries(lobbies).filter(([, lobby]) => !lobby.players);
+    if (abandoned.length === 0) {
+        console.log("No abandoned lobbies to clean up.");
+        return null;
+    }
+    abandoned.forEach(([, lobby]) => {
         if (lobby.winner) {
             const winnerName = lobby.winner;
             if (leaderboardUpdates[winnerName]) {
@@ -82,9 +87,11 @@ exports.dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(async (
         return currentLeaderboard;
     });
     console.log("Leaderboard updated with new wins:", leaderboardUpdates);
-    // 4. Wipe 'lobbies' node
-    await lobbiesRef.remove();
-    console.log("All lobbies wiped successfully.");
+    // 4. Remove the abandoned lobbies only
+    const removals = {};
+    abandoned.forEach(([id]) => { removals[id] = null; });
+    await lobbiesRef.update(removals);
+    console.log(`Removed ${abandoned.length} abandoned lobbies.`);
     return null;
 });
 //# sourceMappingURL=index.js.map

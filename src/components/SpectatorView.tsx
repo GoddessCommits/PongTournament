@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { db } from '../firebase';
 import { ref, onValue } from 'firebase/database';
 import { ScoreDisplay } from './ScoreDisplay';
+import type { SyncState } from '../engine/netSync';
 
 interface SpectatorViewProps {
     lobbyId: string;
@@ -17,7 +18,7 @@ export const SpectatorView: React.FC<SpectatorViewProps> = ({
     player2Name
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const [gameState, setGameState] = useState<any>(null);
+    const [gameState, setGameState] = useState<SyncState | null>(null);
     const animationFrameRef = useRef<number | undefined>(undefined);
 
     // Listen to game state from Firebase

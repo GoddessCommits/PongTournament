@@ -5,6 +5,10 @@
         ".read": true,
         ".write": true
       }
+    },
+    "leaderboard": {
+      ".read": true,
+      ".write": false
     }
   }
 }

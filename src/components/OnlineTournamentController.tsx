@@ -6,7 +6,7 @@ import { PlayerSide } from '../engine/types';
 import { SpectatorView } from './SpectatorView';
 import { TournamentResults } from './TournamentResults';
 import { MatchCompletionScreen } from './MatchCompletionScreen';
-import { AI_NAME, forfeitWinner } from '../tournament';
+import { generateRoundMatches, forfeitWinner, standings, totalRounds as roundsFor } from '../tournament';
 import type { Match } from '../tournament';
 
 interface OnlineTournamentControllerProps {
@@ -23,6 +23,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
     onExit
 }) => {
     const [bracket, setBracket] = useState<Match[]>([]);
+    const [history, setHistory] = useState<Match[]>([]); // finished rounds, archived by the host
     const [tournamentWinner, setTournamentWinner] = useState<string | null>(null);
     const [matchJustCompleted, setMatchJustCompleted] = useState<{ winner: PlayerSide, p1: string, p2: string } | null>(null);
     const [currentRound, setCurrentRound] = useState(0);
@@ -51,8 +52,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
 
         // 2. Update Firebase (Specific Match Only)
         // This allows multiple matches to finish simultaneously without overwriting each other
-        const updates: any = {};
-        updates[`bracket/${matchIndex}/winner`] = winnerName;
+        const updates: Record<string, string> = { [`bracket/${matchIndex}/winner`]: winnerName };
 
         // gamestate is kept: the guest reads the final score from it. dailyCleanup wipes it.
         update(ref(db, `lobbies/${lobbyId}`), updates);
@@ -77,11 +77,12 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
                 });
             } else {
                 update(ref(db, `lobbies/${lobbyId}`), {
-                    status: 'COMPLETE'
+                    status: 'COMPLETE',
+                    winner: standings([...history, ...bracket])[0]?.name ?? null
                 });
             }
         }
-    }, [bracket, isHost, roundComplete, status, lobbyId, currentRound, totalRounds]);
+    }, [bracket, history, isHost, roundComplete, status, lobbyId, currentRound, totalRounds]);
 
     useEffect(() => {
 
@@ -101,6 +102,13 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
             if (val) {
                 setBracket(prev => JSON.stringify(prev) !== JSON.stringify(val) ? val : prev);
             }
+        });
+
+        // 2b. History: { r0: Match[], r1: Match[], ... }
+        const historyUnsub = onValue(ref(db, `lobbies/${lobbyId}/history`), (snapshot) => {
+            const val = snapshot.val() as Record<string, Match[]> | null;
+            const flat = val ? Object.keys(val).sort().flatMap(k => val[k]) : [];
+            setHistory(prev => JSON.stringify(prev) !== JSON.stringify(flat) ? flat : prev);
         });
 
         // 3. Winner
@@ -148,6 +156,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
         return () => {
             statusUnsub();
             bracketUnsub();
+            historyUnsub();
             winnerUnsub();
             playersUnsub();
             roundUnsub();
@@ -157,19 +166,29 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
         };
     }, [lobbyId]);
 
-    // Reset completed matches when round changes
-    useEffect(() => {
-        setCompletedMatchIds(new Set());
-    }, [currentRound]);
-
     // Register Player in Lobby
     useEffect(() => {
-        const statusRef = ref(db, `lobbies/${lobbyId}/status`);
+        let cancelled = false;
+        let myRef: ReturnType<typeof push> | null = null;
+
+        const register = () => {
+            if (cancelled) return;
+            myRef = push(ref(db, `lobbies/${lobbyId}/players`));
+            set(myRef, { name: playerName, joinedAt: Date.now() });
+            onDisconnect(myRef).remove(); // gone on network loss
+        };
+
         if (isHost) {
             // Create the lobby only if it does not exist: a host refresh must not reset a running tournament
-            runTransaction(statusRef, (current) => current ?? 'LOBBY');
+            runTransaction(ref(db, `lobbies/${lobbyId}/status`), (current) => current ?? 'LOBBY');
+            // Next tick, not now: a write issued between this component's unsubscribe and resubscribe of the
+            // `players` listener (React StrictMode does that in the same tick) leaves the new listener with a
+            // stale snapshot that still contains the removed entry. Deferring means the cancelled first run never writes.
+            setTimeout(register, 0);
         } else {
+            // Check BEFORE registering: get() would otherwise include our own pending entry and report it as taken
             get(ref(db, `lobbies/${lobbyId}`)).then((snap) => {
+                if (cancelled) return;
                 if (!snap.exists()) {
                     alert(`Lobby ${lobbyId} not found`);
                     onExitRef.current();
@@ -181,25 +200,15 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
                 if (taken) {
                     alert(`The name "${playerName}" is already taken in this lobby`);
                     onExitRef.current();
+                    return;
                 }
+                register();
             });
         }
 
-        const playersRef = ref(db, `lobbies/${lobbyId}/players`);
-        const newPlayerRef = push(playersRef);
-
-        // set player info
-        set(newPlayerRef, {
-            name: playerName,
-            joinedAt: Date.now()
-        });
-
-        // Remove on disconnect (clean up)
-        onDisconnect(newPlayerRef).remove();
-
         return () => {
-            // Also remove if component unmounts (e.g. user leaves manually)
-            set(newPlayerRef, null);
+            cancelled = true;
+            if (myRef) set(myRef, null); // gone on leaving or unmount
         };
     }, [lobbyId, playerName, isHost]);
 
@@ -216,59 +225,13 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
         // Generate first round of rotating pairs
         const firstRound = generateRoundMatches(names, 0);
 
-        // Calculate total rounds needed for round-robin
-        // With even players: need N-1 rounds
-        // With odd players: AI Bot is added (making it even), so need N rounds
-        const totalRoundsNeeded = names.length % 2 === 0 ? names.length - 1 : names.length;
-
         update(ref(db, `lobbies/${lobbyId}`), {
             bracket: firstRound,
             currentRound: 0,
-            totalRounds: totalRoundsNeeded,
+            totalRounds: roundsFor(names.length),
             playerNames: names,
             status: 'STARTED'
         });
-    };
-
-    // Helper function to generate one round of matches with rotating pairs
-    // Uses the "Circle Method" to ensure everyone plays everyone once without duplicates
-    const generateRoundMatches = (playerNames: string[], roundNumber: number): Match[] => {
-        let players = [...playerNames];
-        // If odd, add AI Bot to make it even for the pairing algorithm
-        if (players.length % 2 !== 0) {
-            players.push(AI_NAME);
-        }
-
-        const n = players.length;
-        const matches: Match[] = [];
-        const pivot = players[0];
-        const others = players.slice(1);
-        const m = others.length;
-
-        // Rotate the 'others' part based on round number
-        const rotated = [];
-        for (let i = 0; i < m; i++) {
-            rotated.push(others[(i + roundNumber) % m]);
-        }
-
-        // Helper to safely add match with Human as P1
-        const addMatch = (id: string, p1: string, p2: string) => {
-            if (p1 === AI_NAME) {
-                matches.push({ id, p1: p2, p2: p1 }); // Swap: Human becomes P1
-            } else {
-                matches.push({ id, p1, p2 });
-            }
-        };
-
-        // Pair pivot with the last element of the rotated list
-        addMatch(`r${roundNumber}_m0`, pivot, rotated[m - 1]);
-
-        // Pair the rest: rotated[0] vs rotated[m-2], rotated[1] vs rotated[m-3], etc.
-        for (let i = 0; i < (n / 2) - 1; i++) {
-            addMatch(`r${roundNumber}_m${i + 1}`, rotated[i], rotated[m - 2 - i]);
-        }
-
-        return matches;
     };
 
     const handleStartNextRound = () => {
@@ -277,6 +240,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
         // Generate next round
         const nextRound = generateRoundMatches(playerNames, currentRound + 1);
         update(ref(db, `lobbies/${lobbyId}`), {
+            [`history/r${currentRound}`]: bracket,
             bracket: nextRound,
             currentRound: currentRound + 1,
             roundComplete: false
@@ -366,7 +330,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
     if (tournamentWinner) {
         return (
             <TournamentResults
-                bracket={bracket}
+                matches={[...history, ...bracket]}
                 onExit={onExit}
             />
         );
@@ -427,7 +391,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
     if (status === 'COMPLETE') {
         return (
             <TournamentResults
-                bracket={bracket}
+                matches={[...history, ...bracket]}
                 onExit={onExit}
             />
         );

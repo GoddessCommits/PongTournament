@@ -4,7 +4,7 @@ import * as admin from "firebase-admin";
 admin.initializeApp();
 
 // Scheduled function to run every day at midnight
-export const dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(async (context) => {
+export const dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(async () => {
     const db = admin.database();
 
     // 1. Read all lobbies to aggregate leaderboard stats
@@ -17,11 +17,18 @@ export const dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(as
         return null;
     }
 
+    type Lobby = { players?: unknown; winner?: string };
     const leaderboardUpdates: Record<string, number> = {};
 
-    // 2. Iterate through lobbies to find winners
-    // Structure: lobbies -> { lobbyId: { winner: "Name", ... } }
-    Object.values(lobbies).forEach((lobby: any) => {
+    // 2. Only lobbies nobody is connected to any more are counted and removed.
+    // Players are removed from `players` on disconnect, so a lobby with players is live, whatever the hour.
+    const abandoned = (Object.entries(lobbies) as [string, Lobby][]).filter(([, lobby]) => !lobby.players);
+    if (abandoned.length === 0) {
+        console.log("No abandoned lobbies to clean up.");
+        return null;
+    }
+
+    abandoned.forEach(([, lobby]) => {
         if (lobby.winner) {
             const winnerName = lobby.winner;
             if (leaderboardUpdates[winnerName]) {
@@ -55,9 +62,11 @@ export const dailyCleanup = functions.pubsub.schedule("every 24 hours").onRun(as
 
     console.log("Leaderboard updated with new wins:", leaderboardUpdates);
 
-    // 4. Wipe 'lobbies' node
-    await lobbiesRef.remove();
-    console.log("All lobbies wiped successfully.");
+    // 4. Remove the abandoned lobbies only
+    const removals: Record<string, null> = {};
+    abandoned.forEach(([id]) => { removals[id] = null; });
+    await lobbiesRef.update(removals);
+    console.log(`Removed ${abandoned.length} abandoned lobbies.`);
 
     return null;
 });

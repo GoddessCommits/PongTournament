@@ -1,35 +1,18 @@
 import React from 'react';
-
-interface Match {
-    p1: string;
-    p2: string;
-    winner?: string;
-    id: string;
-}
+import { standings } from '../tournament';
+import type { Match } from '../tournament';
 
 interface TournamentResultsProps {
-    bracket: Match[];
+    matches: Match[]; // every round of the tournament
     onExit: () => void;
 }
 
 export const TournamentResults: React.FC<TournamentResultsProps> = ({
-    bracket,
+    matches,
     onExit
 }) => {
-    // Calculate wins per player
-    const playerWins = new Map<string, number>();
-
-    bracket.forEach(match => {
-        if (match.winner) {
-            playerWins.set(match.winner, (playerWins.get(match.winner) || 0) + 1);
-        }
-    });
-
-    // Sort by wins (descending)
-    const leaderboard = Array.from(playerWins.entries())
-        .sort((a, b) => b[1] - a[1]);
-
-    const winner = leaderboard[0];
+    const leaderboard = standings(matches);
+    const winner = leaderboard[0]?.name ?? '—';
 
     return (
         <div style={{
@@ -49,7 +32,7 @@ export const TournamentResults: React.FC<TournamentResultsProps> = ({
                 fontWeight: 'bold',
                 textShadow: '0 0 20px rgba(255, 215, 0, 0.5)'
             }}>
-                {winner[0]}
+                {winner}
             </div>
             <p style={{ fontSize: '2rem', color: '#646cff', marginBottom: '3rem' }}>
                 Champion!
@@ -74,7 +57,7 @@ export const TournamentResults: React.FC<TournamentResultsProps> = ({
                     </tr>
                 </thead>
                 <tbody>
-                    {leaderboard.map(([player, wins], index) => (
+                    {leaderboard.map(({ name: player, wins }, index) => (
                         <tr
                             key={player}
                             style={{
