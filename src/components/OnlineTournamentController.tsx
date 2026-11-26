@@ -6,18 +6,14 @@ import { PlayerSide } from '../engine/types';
 import { SpectatorView } from './SpectatorView';
 import { TournamentResults } from './TournamentResults';
 import { MatchCompletionScreen } from './MatchCompletionScreen';
+import { AI_NAME, forfeitWinner } from '../tournament';
+import type { Match } from '../tournament';
+
 interface OnlineTournamentControllerProps {
     lobbyId: string;
     playerName: string;
     isHost: boolean;
     onExit: () => void;
-}
-
-interface Match {
-    p1: string; // Player Name
-    p2: string; // Player Name
-    winner?: string;
-    id: string; // Unique ID (e.g. round_X_match_Y)
 }
 
 export const OnlineTournamentController: React.FC<OnlineTournamentControllerProps> = ({
@@ -173,9 +169,17 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
             // Create the lobby only if it does not exist: a host refresh must not reset a running tournament
             runTransaction(statusRef, (current) => current ?? 'LOBBY');
         } else {
-            get(statusRef).then((snap) => {
+            get(ref(db, `lobbies/${lobbyId}`)).then((snap) => {
                 if (!snap.exists()) {
                     alert(`Lobby ${lobbyId} not found`);
+                    onExitRef.current();
+                    return;
+                }
+                // ponytail: names are the player identity in the bracket, so they must be unique per lobby.
+                // Two people joining with the same name in the same instant can still slip through.
+                const taken = Object.values<{ name: string }>(snap.val().players ?? {}).some(p => p.name === playerName);
+                if (taken) {
+                    alert(`The name "${playerName}" is already taken in this lobby`);
                     onExitRef.current();
                 }
             });
@@ -232,7 +236,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
         let players = [...playerNames];
         // If odd, add AI Bot to make it even for the pairing algorithm
         if (players.length % 2 !== 0) {
-            players.push("AI Bot");
+            players.push(AI_NAME);
         }
 
         const n = players.length;
@@ -249,7 +253,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
 
         // Helper to safely add match with Human as P1
         const addMatch = (id: string, p1: string, p2: string) => {
-            if (p1 === 'AI Bot') {
+            if (p1 === AI_NAME) {
                 matches.push({ id, p1: p2, p2: p1 }); // Swap: Human becomes P1
             } else {
                 matches.push({ id, p1, p2 });
@@ -280,6 +284,24 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
     };
 
 
+
+    // Find the player's current match (first uncompleted match they're in)
+    const myMatch = bracket.find(m =>
+        !m.winner && !completedMatchIds.has(m.id) && (m.p1 === playerName || m.p2 === playerName)
+    );
+
+    // Forfeit: opponent gone from the lobby for 10s -> I win and write the result myself
+    useEffect(() => {
+        if (!myMatch || status !== 'STARTED') return;
+        if (!forfeitWinner(myMatch, playerName, players.map(p => p.name))) return;
+        const match = myMatch;
+        const timer = setTimeout(() => {
+            setMatchJustCompleted({ winner: match.p1 === playerName ? PlayerSide.LEFT : PlayerSide.RIGHT, p1: match.p1, p2: match.p2 });
+            handleMatchEnd(match.id, playerName);
+        }, 10000);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [myMatch?.id, players, playerName, status]);
 
     if (status === 'LOBBY') {
         return (
@@ -410,11 +432,6 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
             />
         );
     }
-
-    // Find the player's current match (first uncompleted match they're in)
-    const myMatch = bracket.find(m =>
-        !m.winner && !completedMatchIds.has(m.id) && (m.p1 === playerName || m.p2 === playerName)
-    );
 
     if (!myMatch) {
         // Player has no more matches - check if tournament is complete

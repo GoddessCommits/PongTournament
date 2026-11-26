@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameScreen } from './GameScreen';
 import { PlayerSide } from '../engine/types';
-import { db } from '../firebase';
-import { ref, onValue, update } from 'firebase/database';
+import { db, serverNow } from '../firebase';
+import { ref, onValue, update, runTransaction } from 'firebase/database';
 import { GameEngine } from '../engine/GameEngine';
 import { applyRemoteState } from '../engine/netSync';
 import type { SyncState } from '../engine/netSync';
@@ -21,6 +21,7 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
     const { lobbyId, matchId, playerSide, playerName, opponentName, onGameEnd, onMatchComplete } = props;
     const [scores, setScores] = useState({ left: 0, right: 0 });
     const [engine, setEngine] = useState<GameEngine | null>(null);
+    const [startAt, setStartAt] = useState<number | null>(null);
 
     // Keep callbacks in refs to avoid stale closures
     const onGameEndRef = useRef(onGameEnd);
@@ -60,6 +61,11 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
         const isHost = playerSide === PlayerSide.LEFT;
         const isVsAI = opponentName.includes('AI Bot');
 
+        if (isHost) {
+            // Schedule the start once; a host refresh keeps the original instant
+            runTransaction(ref(db, `${gameStatePath}/startAt`), (cur) => cur ?? serverNow() + 5000);
+        }
+
         // SHARED: Sync Loop (Throttle logic)
         const syncLoop = setInterval(() => {
             if (engine.state !== 'PLAYING') return;
@@ -84,6 +90,7 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
         const unsubscribe = onValue(gameStateRef, (snapshot) => {
             const data: SyncState | null = snapshot.val();
             if (!data) return;
+            if (typeof data.startAt === 'number') setStartAt(data.startAt);
             applyRemoteState(engine, data, isHost, isVsAI);
             if (!isHost && data.score) setScores({ ...data.score });
         });
@@ -103,6 +110,7 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
             engine={engine ?? undefined}
             externalScores={scores}
             playerSide={playerSide}
+            startAt={startAt}
         />
     );
 };

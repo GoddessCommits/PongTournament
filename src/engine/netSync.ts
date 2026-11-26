@@ -6,6 +6,7 @@ export interface SyncState {
     score?: { left: number; right: number };
     paddleLeft?: number;
     paddleRight?: number;
+    startAt?: number; // server-time ms, written once by the host
 }
 
 // Applies a snapshot received from the other player to the local engine.

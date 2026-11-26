@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getDatabase } from 'firebase/database';
+import { getDatabase, onValue, ref } from 'firebase/database';
 
 const firebaseConfig = {
     projectId: "pong-tournament-godin-8be68",
@@ -14,3 +14,8 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app);
+
+// Clock shared by all clients, so a scheduled match start means the same instant everywhere.
+let serverOffsetMs = 0;
+onValue(ref(db, '.info/serverTimeOffset'), (snap) => { serverOffsetMs = snap.val() ?? 0; });
+export const serverNow = () => Date.now() + serverOffsetMs;

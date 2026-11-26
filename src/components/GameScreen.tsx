@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { GameEngine } from '../engine/GameEngine';
 import { PlayerSide } from '../engine/types';
 import { ScoreDisplay } from './ScoreDisplay';
+import { serverNow } from '../firebase';
+import { secondsUntil } from '../tournament';
 
 interface GameScreenProps {
     onMatchEnd: (winner: PlayerSide) => void;
@@ -13,6 +15,8 @@ interface GameScreenProps {
     externalScores?: { left: number; right: number };
     // For online mode: which side is this player controlling
     playerSide?: PlayerSide;
+    // Online: server-time instant the match starts. null = not scheduled yet. undefined = local 5s countdown.
+    startAt?: number | null;
 }
 
 export const GameScreen: React.FC<GameScreenProps> = ({
@@ -22,7 +26,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     player2Name = "Player 2",
     engine: externalEngine,
     externalScores,
-    playerSide
+    playerSide,
+    startAt
 }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const localEngineRef = useRef<GameEngine | null>(null);
@@ -34,7 +39,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     }, [onMatchEnd]);
 
     const [localScores, setLocalScores] = useState({ left: 0, right: 0 });
-    const [countdown, setCountdown] = useState<number | null>(5); // Start with 5 second countdown
+    const [countdown, setCountdown] = useState<number | null>(startAt === undefined ? 5 : null);
 
     const displayScores = externalScores || localScores;
 
@@ -71,21 +76,33 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             // Don't start immediately - wait for countdown
         }
 
-        // Countdown timer
-        const countdownInterval = setInterval(() => {
-            setCountdown(prev => {
-                if (prev === null || prev <= 0) {
+        let countdownInterval: ReturnType<typeof setInterval> | undefined;
+        if (startAt === undefined) {
+            // Local: own 5 second countdown
+            countdownInterval = setInterval(() => {
+                setCountdown(prev => {
+                    if (prev === null || prev <= 0) {
+                        clearInterval(countdownInterval);
+                        activeEngine.start();
+                        return null;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
+            // If countdown is already null (remount), start immediately
+            if (countdown === null) activeEngine.start();
+        } else if (startAt !== null) {
+            // Online: both players count down to the same server instant
+            const tick = () => {
+                const s = secondsUntil(startAt, serverNow());
+                setCountdown(s);
+                if (s === 0) {
                     clearInterval(countdownInterval);
-                    activeEngine.start(); // Start game when countdown finishes
-                    return null;
+                    activeEngine.start();
                 }
-                return prev - 1;
-            });
-        }, 1000);
-
-        // If countdown is already null (remount), start immediately
-        if (countdown === null) {
-            activeEngine.start();
+            };
+            tick();
+            countdownInterval = setInterval(tick, 250);
         }
 
         // Handle Input
@@ -164,7 +181,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 localEngineRef.current = null;
             }
         };
-    }, [externalEngine, isAiOpponent, playerSide]);
+    }, [externalEngine, isAiOpponent, playerSide, startAt]);
 
     return (
         <div style={{ position: 'relative', width: 800, height: 600, margin: '0 auto', border: '2px solid #333' }}>
@@ -180,6 +197,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 height={600}
                 style={{ width: '100%', height: '100%', cursor: 'none' }}
             />
+            {startAt === null && (
+                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.7)', fontSize: '2rem', color: '#aaa', zIndex: 10 }}>
+                    Waiting for opponent…
+                </div>
+            )}
             {countdown !== null && countdown > 0 && (
                 <div style={{
                     position: 'absolute',

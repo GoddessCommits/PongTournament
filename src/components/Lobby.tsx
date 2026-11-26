@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { isReservedName } from '../tournament';
 
 interface LobbyProps {
     onStartTournament: (players: string[]) => void;
@@ -29,15 +30,21 @@ export const Lobby: React.FC<LobbyProps> = ({ onStartTournament, onStartOnlineGa
         }
     };
 
+    const nameOk = () => {
+        if (!onlineName.trim()) return false;
+        if (isReservedName(onlineName)) { alert('That name is reserved for the AI'); return false; }
+        return true;
+    };
+
     const handleCreateLobby = () => {
-        if (!onlineName.trim()) return;
+        if (!nameOk()) return;
         const code = Math.random().toString(36).substring(2, 8).toUpperCase();
         // Host is true
         onStartOnlineGame(code, onlineName, true);
     };
 
     const handleJoinLobby = () => {
-        if (!onlineName.trim() || !lobbyCode.trim()) return;
+        if (!nameOk() || !lobbyCode.trim()) return;
         // Host is false
         onStartOnlineGame(lobbyCode, onlineName, false);
     };
