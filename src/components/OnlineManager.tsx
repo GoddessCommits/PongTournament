@@ -1,17 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameScreen } from './GameScreen';
 import { PlayerSide } from '../engine/types';
-import { db } from '../firebase';
-import { ref, onValue, update, onDisconnect } from 'firebase/database';
+import { db, serverNow } from '../firebase';
+import { ref, onValue, update, runTransaction } from 'firebase/database';
 import { GameEngine } from '../engine/GameEngine';
-
-// --- SOLID: Dependency Inversion (Interface for Sync Logic) ---
-interface SyncState {
-    ball: { x: number; y: number; vx: number; vy: number };
-    score: { left: number; right: number };
-    paddleLeft: number;
-    paddleRight?: number;
-}
+import { applyRemoteState } from '../engine/netSync';
+import type { SyncState } from '../engine/netSync';
 
 interface OnlineManagerProps {
     lobbyId: string;
@@ -27,6 +21,7 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
     const { lobbyId, matchId, playerSide, playerName, opponentName, onGameEnd, onMatchComplete } = props;
     const [scores, setScores] = useState({ left: 0, right: 0 });
     const [engine, setEngine] = useState<GameEngine | null>(null);
+    const [startAt, setStartAt] = useState<number | null>(null);
 
     // Keep callbacks in refs to avoid stale closures
     const onGameEndRef = useRef(onGameEnd);
@@ -36,19 +31,26 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
 
     // 1. Initialize Engine (in effect to safely access refs)
     useEffect(() => {
+        const isHost = playerSide === PlayerSide.LEFT;
         const e = new GameEngine({
             onScore: (l, r) => setScores({ left: l, right: r }),
             onMatchEnd: (winner) => {
+                // The sync loop stops once the engine leaves PLAYING, so the host must push
+                // the final score explicitly or the guest never learns the match ended.
+                if (isHost) {
+                    update(ref(db, `lobbies/${lobbyId}/matches/${matchId}/gamestate`), { score: e.scores });
+                }
                 onGameEndRef.current();
                 onMatchCompleteRef.current?.(winner);
             }
         });
+        e.authoritative = isHost;
 
-        if (opponentName.includes('AI Bot') && playerSide === PlayerSide.LEFT) {
+        if (opponentName.includes('AI Bot') && isHost) {
             e.enableAI(PlayerSide.RIGHT);
         }
         setEngine(e);
-    }, [matchId, opponentName, playerSide]);
+    }, [lobbyId, matchId, opponentName, playerSide]);
 
     // 2. Networking Logic (Encapsulated)
     useEffect(() => {
@@ -59,17 +61,20 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
         const isHost = playerSide === PlayerSide.LEFT;
         const isVsAI = opponentName.includes('AI Bot');
 
-        // Cleanup on disconnect (store ref so we can cancel in cleanup)
-        const disconnectRef = onDisconnect(ref(db, `lobbies/${lobbyId}`));
-        disconnectRef.remove();
+        if (isHost) {
+            // Schedule the start once; a host refresh keeps the original instant
+            runTransaction(ref(db, `${gameStatePath}/startAt`), (cur) => cur ?? serverNow() + 5000);
+        }
 
         // SHARED: Sync Loop (Throttle logic)
         const syncLoop = setInterval(() => {
             if (engine.state !== 'PLAYING') return;
 
             if (isHost) {
+                const b = engine.ball;
                 const updates: Partial<SyncState> = {
-                    ball: { ...engine.ball },
+                    // effective velocity: the guest's ball never hits a paddle, so its own multiplier stays 1
+                    ball: { x: b.x, y: b.y, vx: b.vx * b.speed, vy: b.vy * b.speed },
                     score: engine.scores,
                     paddleLeft: engine.leftPaddle.y
                 };
@@ -83,44 +88,16 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
 
         // INCOMING DATA: Listen for updates
         const unsubscribe = onValue(gameStateRef, (snapshot) => {
-            const data: SyncState = snapshot.val();
+            const data: SyncState | null = snapshot.val();
             if (!data) return;
-
-            if (isHost) {
-                // Host only listens for Guest paddle (if not AI)
-                if (!isVsAI && typeof data.paddleRight === 'number') {
-                    engine.rightPaddle.setPosition(data.paddleRight, engine.config);
-                }
-            } else {
-                // Guest applies Host's authority with Interpolation
-                if (data.ball) {
-                    const lerp = 0.8;
-                    engine.ball.x += (data.ball.x - engine.ball.x) * lerp;
-                    engine.ball.y += (data.ball.y - engine.ball.y) * lerp;
-                    engine.ball.vx = data.ball.vx;
-                    engine.ball.vy = data.ball.vy;
-                }
-                if (data.score) {
-                    engine.scores = data.score;
-                    setScores({ ...data.score });
-
-                    // Check for Game Over (Guest Side Trigger)
-                    if (engine.state === 'PLAYING') {
-                        if (data.score.left >= engine.config.winningScore) {
-                            engine.endGame(PlayerSide.LEFT);
-                        } else if (data.score.right >= engine.config.winningScore) {
-                            engine.endGame(PlayerSide.RIGHT);
-                        }
-                    }
-                }
-                if (data.paddleLeft) engine.leftPaddle.setPosition(data.paddleLeft, engine.config);
-            }
+            if (typeof data.startAt === 'number') setStartAt(data.startAt);
+            applyRemoteState(engine, data, isHost, isVsAI);
+            if (!isHost && data.score) setScores({ ...data.score });
         });
 
         return () => {
             clearInterval(syncLoop);
             unsubscribe();
-            disconnectRef.cancel();
         };
     }, [engine, lobbyId, matchId, playerSide, opponentName]);
 
@@ -128,11 +105,13 @@ export const OnlineManager: React.FC<OnlineManagerProps> = (props) => {
         <GameScreen
             onMatchEnd={() => { }} // Handled by engine callback
             isAiOpponent={opponentName.includes('AI Bot')}
-            player1Name={playerName}
-            player2Name={opponentName}
+            // Labels follow the sides: left score is always the host's (P1), whoever is looking
+            player1Name={playerSide === PlayerSide.LEFT ? playerName : opponentName}
+            player2Name={playerSide === PlayerSide.LEFT ? opponentName : playerName}
             engine={engine ?? undefined}
             externalScores={scores}
             playerSide={playerSide}
+            startAt={startAt}
         />
     );
 };

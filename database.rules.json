@@ -1,10 +1,158 @@
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "lobbies": {
+      ".read": false,
+      ".write": false,
       "$lobbyId": {
         ".read": true,
-        ".write": true
+        ".write": "newData.val() === null",
+        "status": {
+          ".write": true,
+          ".validate": "newData.isString() && (newData.val() === 'LOBBY' || newData.val() === 'STARTED' || newData.val() === 'COMPLETE')"
+        },
+        "players": {
+          "$playerId": {
+            ".write": true,
+            ".validate": "newData.hasChildren(['name', 'joinedAt'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "currentRound": {
+          ".write": true,
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "totalRounds": {
+          ".write": true,
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+        },
+        "roundComplete": {
+          ".write": true,
+          ".validate": "newData.isBoolean()"
+        },
+        "winner": {
+          ".write": true,
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "playerNames": {
+          ".write": true,
+          "$idx": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          }
+        },
+        "bracket": {
+          ".write": true,
+          "$idx": {
+            ".validate": "newData.hasChildren(['id', 'p1', 'p2'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32"
+            },
+            "p1": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "p2": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "winner": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "history": {
+          ".write": true,
+          "$roundKey": {
+            "$idx": {
+              ".validate": "newData.hasChildren(['id', 'p1', 'p2'])",
+              "id": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32"
+              },
+              "p1": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+              },
+              "p2": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+              },
+              "winner": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "matches": {
+          "$matchId": {
+            "gamestate": {
+              ".write": true,
+              "startAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "paddleLeft": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 600"
+              },
+              "paddleRight": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 600"
+              },
+              "ball": {
+                ".validate": "newData.hasChildren(['x', 'y', 'vx', 'vy'])",
+                "x": {
+                  ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 900"
+                },
+                "y": {
+                  ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 700"
+                },
+                "vx": {
+                  ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+                },
+                "vy": {
+                  ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "score": {
+                ".validate": "newData.hasChildren(['left', 'right'])",
+                "left": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+                },
+                "right": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       }
+    },
+    "leaderboard": {
+      ".read": true,
+      ".write": false
     }
   }
 }
