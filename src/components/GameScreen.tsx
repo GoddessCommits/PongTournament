@@ -44,7 +44,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     const displayScores = externalScores || localScores;
 
     useEffect(() => {
-        if (!canvasRef.current) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
 
         let activeEngine: GameEngine;
 
@@ -70,7 +71,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }
 
         // Attach Canvas
-        const ctx = canvasRef.current.getContext('2d');
+        const ctx = canvas.getContext('2d');
         if (ctx) {
             activeEngine.attachCanvas(ctx);
             // Don't start immediately - wait for countdown
@@ -79,30 +80,34 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         let countdownInterval: ReturnType<typeof setInterval> | undefined;
         if (startAt === undefined) {
             // Local: own 5 second countdown
+            let remaining = 5;
             countdownInterval = setInterval(() => {
-                setCountdown(prev => {
-                    if (prev === null || prev <= 0) {
-                        clearInterval(countdownInterval);
-                        activeEngine.start();
-                        return null;
-                    }
-                    return prev - 1;
-                });
+                remaining -= 1;
+                if (remaining <= 0) {
+                    clearInterval(countdownInterval);
+                    setCountdown(null);
+                    activeEngine.start();
+                } else {
+                    setCountdown(remaining);
+                }
             }, 1000);
-            // If countdown is already null (remount), start immediately
-            if (countdown === null) activeEngine.start();
         } else if (startAt !== null) {
             // Online: both players count down to the same server instant
             const tick = () => {
                 const s = secondsUntil(startAt, serverNow());
                 setCountdown(s);
                 if (s === 0) {
-                    clearInterval(countdownInterval);
+                    if (countdownInterval !== undefined) {
+                        clearInterval(countdownInterval);
+                    }
                     activeEngine.start();
+                    return true;
                 }
+                return false;
             };
-            tick();
-            countdownInterval = setInterval(tick, 250);
+            if (!tick()) {
+                countdownInterval = setInterval(tick, 250);
+            }
         }
 
         // Handle Input
@@ -138,6 +143,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (validKeys.has(e.key)) {
+                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                    e.preventDefault();
+                }
                 pressedKeys.add(e.key);
                 updatePaddleVelocity();
             }
@@ -150,18 +158,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             }
         };
 
-        // Mouse backup (optional, or remove if causing confusion. Leaving it for now but maybe prioritize keyboard)
+        // Mouse control only when actively playing on a single-paddle machine (online or vs AI),
+        // scoped to the canvas so moving the cursor outside or during 2P local keyboard play doesn't hijack P1.
+        const allowMouseControl = Boolean(playerSide) || isAiOpponent;
         const handleMouseMove = (e: MouseEvent) => {
-            if (canvasRef.current) {
-                const rect = canvasRef.current.getBoundingClientRect();
-                const y = e.clientY - rect.top;
-                activeEngine.setPaddlePosition(playerSide ?? PlayerSide.LEFT, y);
-            }
+            if (!allowMouseControl || activeEngine.state !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.height <= 0) return;
+            const y = ((e.clientY - rect.top) / rect.height) * activeEngine.config.canvasHeight;
+            activeEngine.setPaddlePosition(playerSide ?? PlayerSide.LEFT, y);
         };
 
         window.addEventListener('keydown', handleKeyDown);
         window.addEventListener('keyup', handleKeyUp);
-        window.addEventListener('mousemove', handleMouseMove);
+        if (allowMouseControl) {
+            canvas.addEventListener('mousemove', handleMouseMove);
+        }
 
         return () => {
             // Cleanup countdown interval
@@ -173,7 +185,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
             window.removeEventListener('keydown', handleKeyDown);
             window.removeEventListener('keyup', handleKeyUp);
-            window.removeEventListener('mousemove', handleMouseMove);
+            if (allowMouseControl) {
+                canvas.removeEventListener('mousemove', handleMouseMove);
+            }
 
             // If local, we might allow it to persist in ref or clear it. 
             // Clearing it allows restart on remount.
@@ -195,7 +209,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                 ref={canvasRef}
                 width={800}
                 height={600}
-                style={{ width: '100%', height: '100%', cursor: 'none' }}
+                style={{ width: '100%', height: '100%', cursor: (playerSide || isAiOpponent) ? 'none' : 'default' }}
             />
             {startAt === null && (
                 <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.7)', fontSize: '2rem', color: '#aaa', zIndex: 10 }}>

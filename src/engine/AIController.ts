@@ -17,12 +17,12 @@ export class AIController {
         this.ball = ball;
     }
 
-    update(config: GameConfig, now: number) {
+    update(config: GameConfig, now: number, dt: number = 1) {
         // Increase fatigue slightly over time (simulates match weariness)
         // Or better: Increase fatigue based on how long the rally is?
         // Let's just increment fatigue every frame and cap it
         if (this.fatigue < 100) {
-            this.fatigue += 0.05;
+            this.fatigue = Math.min(100, this.fatigue + 0.05 * dt);
         }
 
         // Current reaction time = Base + Fatigue
@@ -53,12 +53,12 @@ export class AIController {
                     this.fatigue = 0;
                 }
                 // Also reset fatigue if ball is moving away (breather)
-                this.fatigue = Math.max(0, this.fatigue - 0.5);
+                this.fatigue = Math.max(0, this.fatigue - 0.5 * dt);
             }
         }
 
         if (this.targetY !== null) {
-            this.paddle.moveTo(this.targetY, config);
+            this.paddle.moveTo(this.targetY, config, dt);
         }
     }
 }

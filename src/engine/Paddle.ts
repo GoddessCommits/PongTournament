@@ -23,9 +23,9 @@ export class Paddle {
         }
     }
 
-    update(config: GameConfig) {
+    update(config: GameConfig, dt: number = 1) {
         if (this.velocity !== 0) {
-            this.y += this.velocity * this.speed;
+            this.y += this.velocity * this.speed * dt;
             this.y = Math.max(0, Math.min(config.canvasHeight - this.height, this.y));
         }
     }
@@ -43,16 +43,17 @@ export class Paddle {
         this.velocity = direction;
     }
 
-    moveTo(targetY: number, config: GameConfig) {
+    moveTo(targetY: number, config: GameConfig, dt: number = 1) {
         // Center the paddle on targetY
         const paddleCenter = this.y + this.height / 2;
         const diff = targetY - paddleCenter;
+        const step = this.speed * dt;
 
         // Clamp movement speed
-        if (Math.abs(diff) < this.speed) {
+        if (Math.abs(diff) < step) {
             this.y += diff;
         } else {
-            this.y += Math.sign(diff) * this.speed;
+            this.y += Math.sign(diff) * step;
         }
 
         // Clamp to canvas

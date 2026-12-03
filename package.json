@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "e2e": "node e2e/multiplayer.mjs"
+    "e2e": "node e2e/multiplayer.mjs",
+    "test:rules": "firebase emulators:exec --only database --project demo-pong \"node e2e/rules.mjs\""
   },
   "dependencies": {
     "firebase": "^12.8.0",

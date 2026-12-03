@@ -6,6 +6,8 @@ import type { GameConfig } from './types';
 
 export type GameState = 'LOBBY' | 'PLAYING' | 'ENDED';
 
+const MAX_DT = 3; // Cap frame delta at 3x (~50ms) to prevent tunneling after tab switches or frame hitches
+
 export interface GameEvents {
     onScore: (left: number, right: number) => void;
     onMatchEnd: (winner: PlayerSide) => void;
@@ -57,17 +59,23 @@ export class GameEngine {
     }
 
     start() {
-        if (this.state === 'PLAYING') return;
+        if (this.state !== 'LOBBY') return;
         this.state = 'PLAYING';
         this.lastTime = performance.now();
         this.loop();
     }
 
-    stop() {
-        this.state = 'LOBBY';
+    private cancelLoop() {
         if (this.animationId !== null) {
             cancelAnimationFrame(this.animationId);
             this.animationId = null;
+        }
+    }
+
+    stop() {
+        this.cancelLoop();
+        if (this.state === 'PLAYING') {
+            this.state = 'LOBBY';
         }
     }
 
@@ -83,32 +91,32 @@ export class GameEngine {
         if (this.state !== 'PLAYING') return;
 
         const now = performance.now();
-        // Calculate dt? For now assuming 60fps roughly or using fixed steps.
-        // Let's us 1.0 time scale for simplicity as established in Ball.ts
-        // Ideally we should use (now - this.lastTime) / 16.666 
-
-        const dt = (now - this.lastTime) / 16.666;
+        const rawDt = (now - this.lastTime) / 16.666;
+        const dt = Math.min(Math.max(rawDt, 0), MAX_DT);
         this.lastTime = now;
 
         this.step(dt, now);
         this.draw();
 
-        this.animationId = requestAnimationFrame(this.loop);
+        if (this.state === 'PLAYING') {
+            this.animationId = requestAnimationFrame(this.loop);
+        }
     };
 
     public step(dt: number, now: number) {
-        this.ball.update(this.config, dt);
+        const clampedDt = Math.min(Math.max(dt, 0), MAX_DT);
+        this.ball.update(this.config, clampedDt);
 
         // Update Paddles (for velocity based movement)
-        this.leftPaddle.update(this.config);
+        this.leftPaddle.update(this.config, clampedDt);
         // Only update right paddle if not AI. If AI, it moves via controller which might use setPosition or velocity.
         if (!this.aiController) {
-            this.rightPaddle.update(this.config);
+            this.rightPaddle.update(this.config, clampedDt);
         }
 
         // AI Update
         if (this.aiController) {
-            this.aiController.update(this.config, now);
+            this.aiController.update(this.config, now, clampedDt);
         }
 
         if (!this.authoritative) return;
@@ -195,8 +203,9 @@ export class GameEngine {
     }
 
     public endGame(winner: PlayerSide) {
+        if (this.state === 'ENDED') return;
         this.state = 'ENDED';
-        this.stop();
+        this.cancelLoop();
         this.events.onMatchEnd(winner);
     }
 
