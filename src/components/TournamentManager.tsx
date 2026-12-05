@@ -100,10 +100,10 @@ export const TournamentManager = () => {
 
     if (phase === 'WINNER') {
         return (
-            <div style={{ textAlign: 'center' }}>
-                <h1>🏆 TOURNAMENT WINNER 🏆</h1>
-                <h2 style={{ fontSize: '4rem', color: 'gold' }}>{tournamentWinner}</h2>
-                <button onClick={() => setPhase('LOBBY')}>New Tournament</button>
+            <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 600, margin: '0 auto' }}>
+                <h1 className="neon-heading" style={{ color: '#ffd700', textShadow: '0 0 18px rgba(255, 215, 0, 0.6)' }}>🏆 TOURNAMENT WINNER 🏆</h1>
+                <h2 className="neon-heading" style={{ fontSize: 'clamp(2.2rem, 6vw, 3.6rem)', color: '#00f0ff', textShadow: '0 0 22px rgba(0, 240, 255, 0.7)', margin: '1.5rem 0' }}>{tournamentWinner}</h2>
+                <button className="neon-btn neon-btn-cyan" onClick={() => setPhase('LOBBY')}>New Tournament</button>
             </div>
         );
     }
@@ -112,32 +112,35 @@ export const TournamentManager = () => {
         const currentMatch = matches[currentMatchIndex];
         if (!currentMatch) {
             return (
-                <div style={{ textAlign: 'center' }}>
-                    <h2>Round Complete!</h2>
-                    <button onClick={advanceRound}>Start Next Round</button>
+                <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 600, margin: '0 auto' }}>
+                    <h2 className="neon-heading" style={{ color: '#00f0ff' }}>Round Complete!</h2>
+                    <button className="neon-btn neon-btn-green" onClick={advanceRound}>Start Next Round</button>
                 </div>
             );
         }
 
         if (currentMatch.winner) {
             return (
-                <div style={{ textAlign: 'center' }}>
-                    <h2>Match Complete!</h2>
-                    <h3>Winner: {currentMatch.winner}</h3>
-                    <button onClick={advanceRound}>Continue</button>
+                <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 600, margin: '0 auto' }}>
+                    <h2 className="neon-heading" style={{ color: '#e879f9' }}>Match Complete!</h2>
+                    <h3 style={{ fontSize: '1.6rem', color: '#67e8f9', margin: '1rem 0 1.5rem' }}>Winner: {currentMatch.winner}</h3>
+                    <button className="neon-btn neon-btn-cyan" onClick={advanceRound}>Continue</button>
                 </div>
             );
         }
 
         return (
-            <div style={{ textAlign: 'center' }}>
-                <h2>Next Match</h2>
-                <div style={{ fontSize: '2rem', margin: '2rem' }}>
-                    {currentMatch.p1} <span style={{ fontSize: '1rem', color: '#888' }}>VS</span> {currentMatch.p2}
+            <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 620, margin: '0 auto' }}>
+                <h2 className="neon-heading" style={{ color: 'var(--text-muted)', fontSize: '1rem' }}>Next Match</h2>
+                <div style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.4rem, 4vw, 2rem)', margin: '1.75rem 0', fontWeight: 700 }}>
+                    <span style={{ color: '#f0abfc', textShadow: '0 0 12px rgba(232, 121, 249, 0.6)' }}>{currentMatch.p1}</span>
+                    <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)', margin: '0 1rem' }}>VS</span>
+                    <span style={{ color: '#67e8f9', textShadow: '0 0 12px rgba(0, 240, 255, 0.6)' }}>{currentMatch.p2}</span>
                 </div>
                 <button
                     onClick={startNextMatch}
-                    style={{ fontSize: '1.5rem', padding: '1rem 3rem', background: 'green' }}
+                    className="neon-btn neon-btn-green"
+                    style={{ fontSize: '1.15rem', padding: '0.95rem 2.75rem' }}
                 >
                     FIGHT!
                 </button>
@@ -151,8 +154,16 @@ export const TournamentManager = () => {
 
         return (
             <div>
-                <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
-                    {currentMatch.p1} vs {currentMatch.p2}
+                <div style={{
+                    textAlign: 'center',
+                    marginBottom: '1rem',
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '0.95rem',
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
+                    color: 'var(--text-muted)'
+                }}>
+                    <span style={{ color: '#f0abfc' }}>{currentMatch.p1}</span> vs <span style={{ color: '#67e8f9' }}>{currentMatch.p2}</span>
                 </div>
                 <GameScreen
                     onMatchEnd={handleMatchEnd}

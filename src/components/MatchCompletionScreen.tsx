@@ -34,41 +34,32 @@ export const MatchCompletionScreen: React.FC<MatchCompletionScreenProps> = ({
     const winnerName = winner === PlayerSide.LEFT ? player1Name : player2Name;
 
     return (
-        <div style={{
+        <div className="neon-overlay" style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: 'rgba(0, 0, 0, 0.9)',
-            zIndex: 1000
+            zIndex: 1000,
+            padding: '1.5rem'
         }}>
-            <h1 style={{
-                fontSize: '4rem',
+            <h1 className="neon-heading" style={{
+                fontSize: 'clamp(2rem, 6vw, 3.6rem)',
                 color: '#ffd700',
-                marginBottom: '2rem',
-                textShadow: '0 0 30px rgba(255, 215, 0, 0.8)'
+                marginBottom: '1.5rem',
+                textShadow: '0 0 24px rgba(255, 215, 0, 0.75), 0 0 48px rgba(232, 121, 249, 0.4)'
             }}>
                 🏆 {winnerName} Wins! 🏆
             </h1>
 
-            <div style={{
-                fontSize: '6rem',
-                color: '#fff',
-                fontWeight: 'bold',
-                marginTop: '2rem'
-            }}>
+            <div className="neon-countdown" style={{ marginTop: '1rem' }}>
                 {countdown}
             </div>
 
             <p style={{
-                fontSize: '1.5rem',
-                color: '#888',
-                marginTop: '1rem'
+                fontFamily: 'var(--font-display)',
+                fontSize: '1.05rem',
+                letterSpacing: '0.16em',
+                textTransform: 'uppercase',
+                color: '#67e8f9',
+                marginTop: '1.25rem'
             }}>
                 Next match starting...
             </p>

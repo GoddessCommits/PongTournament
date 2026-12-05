@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { db } from '../firebase';
 import { ref, onValue } from 'firebase/database';
 import { ScoreDisplay } from './ScoreDisplay';
+import { NeonArenaRenderer } from '../engine/neonRenderer';
 import { DEFAULT_CONFIG } from '../engine/types';
 import type { SyncState } from '../engine/netSync';
 
@@ -26,12 +27,14 @@ export const SpectatorView: React.FC<SpectatorViewProps> = ({
     const scoresRef = useRef({ left: 0, right: 0 });
     const paddlesRef = useRef<{ left: number | null; right: number | null }>({ left: null, right: null });
     const ballRef = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
+    const rendererRef = useRef(new NeonArenaRenderer());
 
     // Subscribe to Firebase updates without triggering React re-renders on every 60ms frame
     useEffect(() => {
         paddlesRef.current = { left: null, right: null };
         ballRef.current = null;
         scoresRef.current = { left: 0, right: 0 };
+        rendererRef.current.resetTrail();
 
         const gameStateRef = ref(db, `lobbies/${lobbyId}/matches/${matchId}/gamestate`);
         const unsubscribe = onValue(gameStateRef, (snapshot) => {
@@ -77,6 +80,7 @@ export const SpectatorView: React.FC<SpectatorViewProps> = ({
 
         const { canvasWidth, canvasHeight, paddleWidth, paddleHeight, ballRadius } = DEFAULT_CONFIG;
         const rightPaddleX = canvasWidth - PADDLE_MARGIN - paddleWidth;
+        const renderer = rendererRef.current;
 
         let animationId: number;
         let lastTime = performance.now();
@@ -98,35 +102,17 @@ export const SpectatorView: React.FC<SpectatorViewProps> = ({
                 }
             }
 
-            // Clear canvas
-            ctx.fillStyle = '#000';
-            ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-            // Draw center line
-            ctx.strokeStyle = '#333';
-            ctx.setLineDash([10, 15]);
-            ctx.beginPath();
-            ctx.moveTo(canvasWidth / 2, 0);
-            ctx.lineTo(canvasWidth / 2, canvasHeight);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            // Draw paddles
-            ctx.fillStyle = '#fff';
-            if (paddlesRef.current.left !== null) {
-                ctx.fillRect(PADDLE_MARGIN, paddlesRef.current.left, paddleWidth, paddleHeight);
-            }
-            if (paddlesRef.current.right !== null) {
-                ctx.fillRect(rightPaddleX, paddlesRef.current.right, paddleWidth, paddleHeight);
-            }
-
-            // Draw ball
-            if (ball) {
-                ctx.beginPath();
-                ctx.arc(ball.x, ball.y, ballRadius, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.closePath();
-            }
+            renderer.render(ctx, {
+                width: canvasWidth,
+                height: canvasHeight,
+                leftPaddle: paddlesRef.current.left !== null
+                    ? { x: PADDLE_MARGIN, y: paddlesRef.current.left, width: paddleWidth, height: paddleHeight }
+                    : null,
+                rightPaddle: paddlesRef.current.right !== null
+                    ? { x: rightPaddleX, y: paddlesRef.current.right, width: paddleWidth, height: paddleHeight }
+                    : null,
+                ball: ball ? { x: ball.x, y: ball.y, radius: ballRadius } : null,
+            });
 
             animationId = requestAnimationFrame(render);
         };
@@ -139,30 +125,38 @@ export const SpectatorView: React.FC<SpectatorViewProps> = ({
     }, []);
 
     return (
-        <div style={{ position: 'relative', width: DEFAULT_CONFIG.canvasWidth, height: DEFAULT_CONFIG.canvasHeight, margin: '0 auto', border: '2px solid #333' }}>
-            <ScoreDisplay
-                leftScore={scores.left}
-                rightScore={scores.right}
-                player1Name={player1Name}
-                player2Name={player2Name}
-            />
-            <canvas
-                ref={canvasRef}
-                width={DEFAULT_CONFIG.canvasWidth}
-                height={DEFAULT_CONFIG.canvasHeight}
-                style={{ width: '100%', height: '100%' }}
-            />
-            <div style={{
-                position: 'absolute',
-                bottom: 10,
-                left: 0,
-                right: 0,
-                textAlign: 'center',
-                color: '#888',
-                fontSize: '14px'
-            }}>
-                Spectating - Waiting for your turn...
+        <div className="neon-arena-shell">
+            <div className="neon-side-rail neon-side-rail-left" aria-hidden="true" />
+            <div className="neon-arena-frame">
+                <ScoreDisplay
+                    leftScore={scores.left}
+                    rightScore={scores.right}
+                    player1Name={player1Name}
+                    player2Name={player2Name}
+                />
+                <canvas
+                    ref={canvasRef}
+                    width={DEFAULT_CONFIG.canvasWidth}
+                    height={DEFAULT_CONFIG.canvasHeight}
+                    style={{ width: '100%', height: '100%', display: 'block' }}
+                />
+                <div style={{
+                    position: 'absolute',
+                    bottom: 14,
+                    left: 0,
+                    right: 0,
+                    textAlign: 'center',
+                    fontFamily: 'var(--font-display)',
+                    color: '#8aa0c7',
+                    fontSize: '0.75rem',
+                    letterSpacing: '0.16em',
+                    textTransform: 'uppercase',
+                    pointerEvents: 'none'
+                }}>
+                    Spectating - Waiting for your turn...
+                </div>
             </div>
+            <div className="neon-side-rail neon-side-rail-right" aria-hidden="true" />
         </div>
     );
 };

@@ -56,19 +56,21 @@ export const Lobby: React.FC<LobbyProps> = ({ onStartTournament, onStartOnlineGa
     };
 
     return (
-        <div style={{ textAlign: 'center', maxWidth: 600, margin: '0 auto' }}>
-            <h2>Tournament Lobby</h2>
+        <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto' }}>
+            <h2 className="neon-heading" style={{ color: '#e879f9', textShadow: '0 0 12px rgba(232, 121, 249, 0.5)', marginBottom: '1.5rem' }}>
+                Tournament Lobby
+            </h2>
 
-            <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'center', gap: '1rem' }}>
+            <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                 <button
                     onClick={() => setMode('LOCAL')}
-                    style={{ background: mode === 'LOCAL' ? '#646cff' : '#333', border: 'none', padding: '0.5rem 1rem' }}
+                    className={`neon-btn ${mode === 'LOCAL' ? 'neon-btn-cyan' : ''}`}
                 >
                     Local Tournament
                 </button>
                 <button
                     onClick={() => setMode('ONLINE')}
-                    style={{ background: mode === 'ONLINE' ? '#646cff' : '#333', border: 'none', padding: '0.5rem 1rem' }}
+                    className={`neon-btn ${mode === 'ONLINE' ? 'neon-btn-magenta' : ''}`}
                 >
                     Online Multiplayer
                 </button>
@@ -76,39 +78,31 @@ export const Lobby: React.FC<LobbyProps> = ({ onStartTournament, onStartOnlineGa
 
             {mode === 'LOCAL' ? (
                 <>
-                    <p style={{ color: '#888' }}>Add players (1 vs AI, or 2+ for Tournament)</p>
-                    {/* ... Existing Local UI ... */}
-                    <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', margin: '2rem 0' }}>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '1.05rem' }}>Add players (1 vs AI, or 2+ for Tournament)</p>
+                    <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', margin: '1.5rem 0', flexWrap: 'wrap' }}>
                         <input
                             type="text"
+                            className="neon-input"
                             value={newPlayerName}
                             onChange={(e) => setNewPlayerName(e.target.value)}
                             placeholder="Enter player name"
                             onKeyDown={handleKeyDown}
-                            style={{ padding: '0.5rem', fontSize: '1rem' }}
                         />
-                        <button onClick={addPlayer}>Add Player</button>
+                        <button className="neon-btn neon-btn-cyan" onClick={addPlayer}>Add Player</button>
                     </div>
 
-                    <div style={{ margin: '2rem 0', minHeight: '100px' }}>
+                    <div style={{ margin: '1.5rem 0', minHeight: '100px' }}>
                         {players.length === 0 ? (
-                            <p>No players added yet.</p>
+                            <p style={{ color: 'var(--text-muted)' }}>No players added yet.</p>
                         ) : (
-                            <ul style={{ listStyle: 'none', padding: 0 }}>
+                            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                                 {players.map((p, i) => (
-                                    <li key={i} style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        padding: '0.5rem 1rem',
-                                        background: '#333',
-                                        margin: '0.5rem 0',
-                                        borderRadius: 4
-                                    }}>
+                                    <li key={i} className="neon-list-item">
                                         <span>{p}</span>
                                         <button
                                             onClick={() => removePlayer(i)}
-                                            style={{ background: '#ff4444', marginLeft: '1rem', padding: '0.2rem 0.6rem', fontSize: '0.8rem' }}
+                                            className="neon-btn neon-btn-danger"
+                                            style={{ marginLeft: '1rem', padding: '0.25rem 0.65rem', fontSize: '0.8rem' }}
                                         >
                                             ✕
                                         </button>
@@ -121,59 +115,54 @@ export const Lobby: React.FC<LobbyProps> = ({ onStartTournament, onStartOnlineGa
                     <button
                         onClick={handleStart}
                         disabled={players.length < 1}
-                        style={{
-                            fontSize: '1.2rem',
-                            padding: '1rem 2rem',
-                            background: players.length < 1 ? '#555' : '#646cff',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: 8,
-                            cursor: players.length < 1 ? 'not-allowed' : 'pointer'
-                        }}
+                        className="neon-btn neon-btn-cyan"
+                        style={{ fontSize: '1.05rem', padding: '0.9rem 2.2rem' }}
                     >
                         {players.length === 1 ? 'Start vs AI' : 'Start Tournament'}
                     </button>
                 </>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.75rem' }}>
                     <div>
-                        <h3>Your Name</h3>
+                        <h3 className="neon-heading" style={{ fontSize: '0.95rem', color: '#67e8f9', marginBottom: '0.6rem' }}>Your Name</h3>
                         <input
                             type="text"
+                            className="neon-input"
                             value={onlineName}
                             onChange={(e) => setOnlineName(e.target.value)}
                             placeholder="Enter your name"
-                            style={{ padding: '0.5rem', fontSize: '1rem', textAlign: 'center' }}
+                            style={{ textAlign: 'center' }}
                         />
                     </div>
 
-                    <div style={{ display: 'flex', gap: '4rem' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                            <h3>Create Lobby</h3>
+                    <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
+                        <div className="neon-subcard" style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: '1rem', justifyContent: 'space-between' }}>
+                            <h3 className="neon-heading" style={{ fontSize: '0.95rem', color: '#4ade80', marginBottom: 0 }}>Create Lobby</h3>
                             <button
                                 onClick={handleCreateLobby}
                                 disabled={!onlineName}
-                                style={{ padding: '1rem', background: '#28a745', cursor: !onlineName ? 'not-allowed' : 'pointer', opacity: !onlineName ? 0.5 : 1 }}
+                                className="neon-btn neon-btn-green"
+                                style={{ padding: '0.95rem' }}
                             >
                                 Create New Game
                             </button>
                         </div>
 
-                        <div style={{ width: 1, background: '#444' }}></div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                            <h3>Join Lobby</h3>
+                        <div className="neon-subcard" style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                            <h3 className="neon-heading" style={{ fontSize: '0.95rem', color: '#67e8f9', marginBottom: 0 }}>Join Lobby</h3>
                             <input
                                 type="text"
+                                className="neon-input"
                                 placeholder="Lobby Code"
                                 value={lobbyCode}
                                 onChange={(e) => setLobbyCode(e.target.value.toUpperCase())}
-                                style={{ padding: '0.5rem', textAlign: 'center' }}
+                                style={{ textAlign: 'center', letterSpacing: '0.12em' }}
                             />
                             <button
                                 onClick={handleJoinLobby}
                                 disabled={!onlineName || !lobbyCode}
-                                style={{ padding: '1rem', background: '#007bff', cursor: (!onlineName || !lobbyCode) ? 'not-allowed' : 'pointer', opacity: (!onlineName || !lobbyCode) ? 0.5 : 1 }}
+                                className="neon-btn neon-btn-cyan"
+                                style={{ padding: '0.95rem' }}
                             >
                                 Join Game
                             </button>

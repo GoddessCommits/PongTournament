@@ -1,6 +1,7 @@
 import { AIController } from './AIController';
 import { Ball } from './Ball';
 import { Paddle } from './Paddle';
+import { NeonArenaRenderer } from './neonRenderer';
 import { DEFAULT_CONFIG, PlayerSide } from './types';
 import type { GameConfig } from './types';
 
@@ -30,6 +31,7 @@ export class GameEngine {
     private animationId: number | null = null;
     private lastTime: number = 0;
     private ctx: CanvasRenderingContext2D | null = null;
+    private renderer = new NeonArenaRenderer();
 
     constructor(events: GameEvents, config: GameConfig = DEFAULT_CONFIG) {
         this.config = config;
@@ -82,6 +84,7 @@ export class GameEngine {
     reset() {
         this.scores = { left: 0, right: 0 };
         this.ball.reset(this.config);
+        this.renderer.resetTrail();
         this.events.onScore(0, 0);
         this.state = 'LOBBY';
         this.draw();
@@ -212,21 +215,13 @@ export class GameEngine {
     private draw() {
         if (!this.ctx) return;
 
-        // Clear
-        this.ctx.fillStyle = '#000';
-        this.ctx.fillRect(0, 0, this.config.canvasWidth, this.config.canvasHeight);
-
-        // Draw net
-        this.ctx.strokeStyle = '#333';
-        this.ctx.setLineDash([10, 15]);
-        this.ctx.beginPath();
-        this.ctx.moveTo(this.config.canvasWidth / 2, 0);
-        this.ctx.lineTo(this.config.canvasWidth / 2, this.config.canvasHeight);
-        this.ctx.stroke();
-
-        this.ball.render(this.ctx);
-        this.leftPaddle.render(this.ctx);
-        this.rightPaddle.render(this.ctx);
+        this.renderer.render(this.ctx, {
+            width: this.config.canvasWidth,
+            height: this.config.canvasHeight,
+            leftPaddle: this.leftPaddle,
+            rightPaddle: this.rightPaddle,
+            ball: this.ball,
+        });
     }
 
     // Public input methods

@@ -269,13 +269,25 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
 
     if (status === 'LOBBY') {
         return (
-            <div style={{ textAlign: 'center', marginTop: '4rem' }}>
-                <h2>Lobby Code: <span style={{ fontFamily: 'monospace', color: '#646cff' }}>{lobbyId}</span></h2>
-                <div style={{ margin: '2rem auto', maxWidth: 400, background: '#222', padding: '1rem', borderRadius: 8 }}>
-                    <h3>Connected Players ({players.length})</h3>
-                    <ul style={{ listStyle: 'none', padding: 0 }}>
+            <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 560, margin: '2rem auto 0' }}>
+                <h2 className="neon-heading" style={{ fontSize: '1.35rem', color: 'var(--text-primary)' }}>
+                    Lobby Code:{' '}
+                    <span style={{
+                        fontFamily: 'var(--font-display)',
+                        color: '#00f0ff',
+                        letterSpacing: '0.14em',
+                        textShadow: '0 0 14px rgba(0, 240, 255, 0.7)'
+                    }}>
+                        {lobbyId}
+                    </span>
+                </h2>
+                <div className="neon-subcard" style={{ margin: '1.75rem auto', maxWidth: 420 }}>
+                    <h3 className="neon-heading" style={{ fontSize: '0.95rem', color: '#e879f9', marginBottom: '1rem' }}>
+                        Connected Players ({players.length})
+                    </h3>
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                         {players.map(p => (
-                            <li key={p.id} style={{ padding: '0.5rem', borderBottom: '1px solid #333' }}>
+                            <li key={p.id} className="neon-list-item" style={{ justifyContent: 'center' }}>
                                 {p.name}
                             </li>
                         ))}
@@ -284,14 +296,17 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
                 {isHost ? (
                     <button
                         onClick={handleStartTournament}
-                        style={{ fontSize: '1.2rem', padding: '1rem 2rem', background: '#28a745' }}
+                        className="neon-btn neon-btn-green"
+                        style={{ fontSize: '1.05rem', padding: '0.95rem 2.2rem' }}
                     >
                         Start Tournament
                     </button>
                 ) : (
-                    <p>Waiting for host to start...</p>
+                    <p style={{ color: '#67e8f9', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                        Waiting for host to start...
+                    </p>
                 )}
-                <div style={{ marginTop: '2rem' }}>
+                <div style={{ marginTop: '1.75rem', display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
                     {isHost && (
                         <button
                             onClick={() => {
@@ -299,12 +314,12 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
                                     set(ref(db, `lobbies/${lobbyId}`), null);
                                 }
                             }}
-                            style={{ background: '#dc3545', marginRight: '1rem' }}
+                            className="neon-btn neon-btn-danger"
                         >
                             Reset Lobby
                         </button>
                     )}
-                    <button onClick={onExit} style={{ background: '#555' }}>Leave</button>
+                    <button onClick={onExit} className="neon-btn">Leave</button>
                 </div>
             </div>
         );
@@ -337,50 +352,44 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
     }
 
     if (bracket.length === 0) {
-        return <div style={{ textAlign: 'center', marginTop: '2rem' }}>Initializing Bracket...</div>;
+        return <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 500, margin: '2rem auto', color: '#67e8f9' }}>Initializing Bracket...</div>;
     }
 
     // Show "Round Complete" screen if waiting for next round
     if (roundComplete) {
         return (
-            <div style={{ textAlign: 'center', marginTop: '4rem' }}>
-                <h1 style={{ fontSize: '3rem', color: '#ffd700' }}>
+            <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 620, margin: '2rem auto 0' }}>
+                <h1 className="neon-heading" style={{ fontSize: 'clamp(1.8rem, 4vw, 2.5rem)', color: '#ffd700', textShadow: '0 0 18px rgba(255, 215, 0, 0.5)' }}>
                     🎉 Round {currentRound + 1} Complete! 🎉
                 </h1>
-                <p style={{ fontSize: '1.5rem', margin: '2rem 0', color: '#888' }}>
+                <p style={{ fontSize: '1.25rem', margin: '1.5rem 0', color: 'var(--text-muted)' }}>
                     All matches finished!
                 </p>
                 {isHost ? (
                     <button
                         onClick={handleStartNextRound}
-                        style={{
-                            fontSize: '1.5rem',
-                            padding: '1rem 2rem',
-                            background: '#28a745',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '8px',
-                            cursor: 'pointer'
-                        }}
+                        className="neon-btn neon-btn-green"
+                        style={{ fontSize: '1.1rem', padding: '0.95rem 2.2rem' }}
                     >
                         Start Round {currentRound + 2}
                     </button>
                 ) : (
-                    <p style={{ fontSize: '1.2rem', color: '#646cff' }}>
+                    <p style={{ fontSize: '1.1rem', color: '#67e8f9', letterSpacing: '0.06em' }}>
                         Waiting for host to start next round...
                     </p>
                 )}
-                <div style={{ marginTop: '2rem' }}>
+                <div style={{ marginTop: '1.75rem', display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
                     <button
                         onClick={() => {
                             goOffline(db);
                             setTimeout(() => goOnline(db), 100);
                         }}
-                        style={{ fontSize: '0.9rem', padding: '0.5rem 1rem', background: '#555', marginRight: '1rem' }}
+                        className="neon-btn neon-btn-cyan"
+                        style={{ fontSize: '0.85rem', padding: '0.55rem 1rem' }}
                     >
                         ⟳ Reconnect
                     </button>
-                    <button onClick={onExit} style={{ background: '#333' }}>Leave</button>
+                    <button onClick={onExit} className="neon-btn">Leave</button>
                 </div>
             </div>
         );
@@ -406,20 +415,21 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
             // Even if last round, wait for Host to flag 'COMPLETE' status
             // This prevents premature or stuck screens if sync is lagging
             return (
-                <div style={{ textAlign: 'center', marginTop: '4rem' }}>
-                    <h2>Round Finished!</h2>
-                    <p style={{ color: '#888' }}>Waiting for host...</p>
-                    <div style={{ marginTop: '2rem' }}>
+                <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 560, margin: '2rem auto 0' }}>
+                    <h2 className="neon-heading" style={{ color: '#00f0ff' }}>Round Finished!</h2>
+                    <p style={{ color: 'var(--text-muted)' }}>Waiting for host...</p>
+                    <div style={{ marginTop: '1.75rem', display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
                         <button
                             onClick={() => {
                                 goOffline(db);
                                 setTimeout(() => goOnline(db), 100);
                             }}
-                            style={{ fontSize: '0.9rem', padding: '0.5rem 1rem', background: '#555', marginRight: '1rem' }}
+                            className="neon-btn neon-btn-cyan"
+                            style={{ fontSize: '0.85rem', padding: '0.55rem 1rem' }}
                         >
                             ⟳ Reconnect
                         </button>
-                        <button onClick={onExit} style={{ background: '#333' }}>Leave</button>
+                        <button onClick={onExit} className="neon-btn">Leave</button>
                     </div>
                 </div>
             );
@@ -430,13 +440,13 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
         const ongoingMatch = bracket.find(m => !m.winner && !completedMatchIds.has(m.id));
         if (ongoingMatch) {
             return (
-                <div style={{ textAlign: 'center', marginTop: '2rem' }}>
-                    <h2>Your Matches Complete!</h2>
-                    <p style={{ color: '#888', margin: '2rem 0' }}>
+                <div style={{ textAlign: 'center', marginTop: '1rem' }}>
+                    <h2 className="neon-heading" style={{ color: '#e879f9', marginBottom: '0.35rem' }}>Your Matches Complete!</h2>
+                    <p style={{ color: 'var(--text-muted)', margin: '0.5rem 0 1.25rem' }}>
                         Waiting for other matches to finish...
                     </p>
-                    <h3>Ongoing Match</h3>
-                    <div style={{ fontSize: '1.5rem', margin: '1rem 0', color: '#646cff' }}>
+                    <h3 className="neon-heading" style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '0.4rem' }}>Ongoing Match</h3>
+                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', margin: '0.5rem 0 1.25rem', color: '#00f0ff', textShadow: '0 0 12px rgba(0, 240, 255, 0.5)' }}>
                         {ongoingMatch.p1} vs {ongoingMatch.p2}
                     </div>
                     <SpectatorView
@@ -449,7 +459,7 @@ export const OnlineTournamentController: React.FC<OnlineTournamentControllerProp
             );
         }
 
-        return <div style={{ textAlign: 'center', marginTop: '2rem' }}>Waiting...</div>;
+        return <div className="neon-panel" style={{ textAlign: 'center', maxWidth: 460, margin: '2rem auto', color: '#67e8f9' }}>Waiting...</div>;
     }
 
     const isP1 = myMatch.p1 === playerName;

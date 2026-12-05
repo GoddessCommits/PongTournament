@@ -198,45 +198,43 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     }, [externalEngine, isAiOpponent, playerSide, startAt]);
 
     return (
-        <div style={{ position: 'relative', width: 800, height: 600, margin: '0 auto', border: '2px solid #333' }}>
-            <ScoreDisplay
-                leftScore={displayScores.left}
-                rightScore={displayScores.right}
-                player1Name={player1Name}
-                player2Name={player2Name}
-            />
-            <canvas
-                ref={canvasRef}
-                width={800}
-                height={600}
-                style={{ width: '100%', height: '100%', cursor: (playerSide || isAiOpponent) ? 'none' : 'default' }}
-            />
-            {startAt === null && (
-                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0, 0, 0, 0.7)', fontSize: '2rem', color: '#aaa', zIndex: 10 }}>
-                    Waiting for opponent…
-                </div>
-            )}
-            {countdown !== null && countdown > 0 && (
-                <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-                    fontSize: '120px',
-                    fontWeight: 'bold',
-                    color: '#fff',
-                    textShadow: '0 0 20px rgba(100, 108, 255, 0.8)',
-                    pointerEvents: 'none',
-                    zIndex: 10
-                }}>
-                    {countdown}
-                </div>
-            )}
+        <div className="neon-arena-shell">
+            <div className="neon-side-rail neon-side-rail-left" aria-hidden="true" />
+            <div className="neon-arena-frame">
+                <ScoreDisplay
+                    leftScore={displayScores.left}
+                    rightScore={displayScores.right}
+                    player1Name={player1Name}
+                    player2Name={player2Name}
+                />
+                <canvas
+                    ref={canvasRef}
+                    width={800}
+                    height={600}
+                    style={{ width: '100%', height: '100%', display: 'block', cursor: (playerSide || isAiOpponent) ? 'none' : 'default' }}
+                />
+                {startAt === null && (
+                    <div
+                        className="neon-overlay"
+                        style={{
+                            fontFamily: 'var(--font-display)',
+                            fontSize: 'clamp(1.2rem, 3vw, 1.8rem)',
+                            letterSpacing: '0.12em',
+                            textTransform: 'uppercase',
+                            color: '#67e8f9',
+                            textShadow: '0 0 14px rgba(0, 240, 255, 0.65)'
+                        }}
+                    >
+                        Waiting for opponent…
+                    </div>
+                )}
+                {countdown !== null && countdown > 0 && (
+                    <div className="neon-overlay neon-countdown">
+                        {countdown}
+                    </div>
+                )}
+            </div>
+            <div className="neon-side-rail neon-side-rail-right" aria-hidden="true" />
         </div>
     );
 };
