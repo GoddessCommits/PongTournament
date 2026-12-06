@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.dailyCleanup = void 0;
 exports.sanitizeRtdbKey = sanitizeRtdbKey;
-const functions = __importStar(require("firebase-functions"));
+const functions = __importStar(require("firebase-functions/v1")); // v7 keeps the v1 API here (pubsub.schedule)
 const admin = __importStar(require("firebase-admin"));
 admin.initializeApp();
 // Firebase RTDB keys cannot contain ., $, #, [, ], / or ASCII control chars, and cannot be empty.
