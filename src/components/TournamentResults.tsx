@@ -15,45 +15,40 @@ export const TournamentResults: React.FC<TournamentResultsProps> = ({
     const winner = leaderboard[0]?.name ?? '—';
 
     return (
-        <div style={{
+        <div className="neon-panel" style={{
             textAlign: 'center',
-            padding: '2rem',
-            maxWidth: '800px',
+            padding: '2.25rem',
+            maxWidth: '720px',
             margin: '0 auto'
         }}>
-            <h1 style={{ fontSize: '3rem', marginBottom: '1rem' }}>
+            <h1 className="neon-heading" style={{ fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', marginBottom: '0.75rem', color: '#e879f9', textShadow: '0 0 16px rgba(232, 121, 249, 0.55)' }}>
                 🏆 Tournament Complete! 🏆
             </h1>
 
             <div style={{
-                fontSize: '4rem',
-                margin: '2rem 0',
+                fontFamily: 'var(--font-display)',
+                fontSize: 'clamp(2.2rem, 6vw, 3.6rem)',
+                margin: '1.25rem 0 0.35rem',
                 color: '#ffd700',
-                fontWeight: 'bold',
-                textShadow: '0 0 20px rgba(255, 215, 0, 0.5)'
+                fontWeight: 900,
+                textShadow: '0 0 24px rgba(255, 215, 0, 0.65)'
             }}>
                 {winner}
             </div>
-            <p style={{ fontSize: '2rem', color: '#646cff', marginBottom: '3rem' }}>
+            <p style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', letterSpacing: '0.2em', textTransform: 'uppercase', color: '#00f0ff', textShadow: '0 0 12px rgba(0, 240, 255, 0.6)', marginBottom: '2.25rem' }}>
                 Champion!
             </p>
 
-            <h2 style={{ fontSize: '2rem', marginBottom: '1.5rem' }}>
+            <h2 className="neon-heading" style={{ fontSize: '1.35rem', marginBottom: '1rem', color: 'var(--text-primary)' }}>
                 Final Standings
             </h2>
 
-            <table style={{
-                margin: '0 auto',
-                fontSize: '1.3rem',
-                borderCollapse: 'collapse',
-                width: '100%',
-                maxWidth: '500px'
-            }}>
+            <table className="neon-table">
                 <thead>
-                    <tr style={{ borderBottom: '2px solid #646cff' }}>
-                        <th style={{ padding: '1rem', textAlign: 'left' }}>Rank</th>
-                        <th style={{ padding: '1rem', textAlign: 'left' }}>Player</th>
-                        <th style={{ padding: '1rem', textAlign: 'center' }}>Wins</th>
+                    <tr>
+                        <th style={{ textAlign: 'left' }}>Rank</th>
+                        <th style={{ textAlign: 'left' }}>Player</th>
+                        <th style={{ textAlign: 'center' }}>Wins</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -61,21 +56,19 @@ export const TournamentResults: React.FC<TournamentResultsProps> = ({
                         <tr
                             key={player}
                             style={{
-                                borderBottom: '1px solid #333',
-                                backgroundColor: index === 0 ? 'rgba(255, 215, 0, 0.1)' : 'transparent'
+                                backgroundColor: index === 0 ? 'rgba(255, 215, 0, 0.08)' : 'transparent'
                             }}
                         >
-                            <td style={{ padding: '1rem' }}>
+                            <td>
                                 {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}`}
                             </td>
                             <td style={{
-                                padding: '1rem',
                                 fontWeight: index === 0 ? 'bold' : 'normal',
                                 color: index === 0 ? '#ffd700' : 'inherit'
                             }}>
                                 {player}
                             </td>
-                            <td style={{ padding: '1rem', textAlign: 'center' }}>
+                            <td style={{ textAlign: 'center', fontFamily: 'var(--font-display)', color: '#67e8f9' }}>
                                 {wins}
                             </td>
                         </tr>
@@ -85,16 +78,8 @@ export const TournamentResults: React.FC<TournamentResultsProps> = ({
 
             <button
                 onClick={onExit}
-                style={{
-                    marginTop: '3rem',
-                    padding: '1rem 2rem',
-                    fontSize: '1.2rem',
-                    backgroundColor: '#646cff',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '8px',
-                    cursor: 'pointer'
-                }}
+                className="neon-btn neon-btn-cyan"
+                style={{ marginTop: '2.5rem', padding: '0.95rem 2.2rem', fontSize: '1rem' }}
             >
                 Return to Home Page
             </button>

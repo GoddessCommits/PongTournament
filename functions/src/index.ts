@@ -1,4 +1,4 @@
-import * as functions from "firebase-functions";
+import * as functions from "firebase-functions/v1";   // v7 keeps the v1 API here (pubsub.schedule)
 import * as admin from "firebase-admin";
 
 admin.initializeApp();
